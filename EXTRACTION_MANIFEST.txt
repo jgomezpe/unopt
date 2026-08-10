@@ -1,0 +1,25 @@
+Initial extraction from UNOpt_c++.ipynb
+
+{
+  "source_notebook": "UNOpt_c++.ipynb",
+  "headers": [
+    "unoptchavela.hpp",
+    "unoptcompare.hpp",
+    "unoptcore.hpp",
+    "unoptfitness.hpp",
+    "unoptga.hpp",
+    "unoptgabo.hpp",
+    "unoptgchavela1.hpp",
+    "unopthc.hpp",
+    "unoptrandom.hpp",
+    "unoptstop.hpp",
+    "unopttypes.hpp",
+    "unoptutil.hpp"
+  ],
+  "experiments": [
+    "unoptbinary.cpp",
+    "unoptreal.cpp",
+    "unopttest.cpp"
+  ],
+  "other": []
+}
