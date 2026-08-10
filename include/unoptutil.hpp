@@ -1,127 +1,403 @@
+/**
+ * @file unoptutil.hpp
+ * @brief General-purpose utility functions and scaling utilities for UNOpt.
+ *
+ * Provides common utilities for binary and real-valued representations,
+ * statistical computations, linear scaling, and binary encoding of
+ * real-valued vectors.
+ *
+ * These utilities support the core components of UNOpt without
+ * introducing algorithm-specific behavior.
+ */
 #ifndef UNOPTUTIL_HPP
 #define UNOPTUTIL_HPP
 
-#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <numeric>
 #include <sstream>
+#include <string>
+#include <vector>
 
-#include "unoptrandom.hpp"
+#include "unoptrng.hpp"
+#include "unopttypes.hpp"
 
 // ################## BINARY UTILITY FUNCTIONS #################
-void multiflip(binary & x, const std::vector<size_t> & indices){
-  for (size_t idx : indices) x[idx] ^= 1;
+
+/**
+ * @brief Flip the bits at the specified positions.
+ *
+ * Each selected bit is toggled using an XOR operation.
+ *
+ * @param x Binary vector to modify.
+ * @param indices Positions of the bits to flip.
+ */
+void multiflip(
+    binary& x,
+    const std::vector<std::size_t>& indices
+) {
+    for (std::size_t idx : indices)
+        x[idx] ^= 1;
 }
 
-std::string to_str(binary & x){
+/**
+ * @brief Convert a binary vector to a string.
+ *
+ * Each binary element is appended as a decimal digit.
+ *
+ * @param x Binary vector to convert.
+ * @return String representation of the binary vector.
+ */
+std::string to_str(binary& x) {
+
     std::stringstream ss;
-    for (uint8_t b : x) ss << (int)b;
+
+    for (std::uint8_t b : x)
+        ss << static_cast<int>(b);
+
     return ss.str();
 }
 
+
 // ################## REAL UTILITY FUNCTIONS #################
-std::string to_str(real & x) {
-  std::stringstream ss;
-  ss << '[';
-  std::string c = "";
-  for (double v : x) {
-      ss << c << v;
-      c = ",";
-  }
-  ss << "]";
-  return ss.str();
+
+/**
+ * @brief Convert a real vector to a string.
+ *
+ * The vector is represented using square brackets with
+ * comma-separated values.
+ *
+ * @param x Real vector to convert.
+ * @return String representation of the real vector.
+ */
+std::string to_str(real& x) {
+
+    std::stringstream ss;
+
+    ss << '[';
+
+    std::string c = "";
+
+    for (double v : x) {
+        ss << c << v;
+        c = ",";
+    }
+
+    ss << ']';
+
+    return ss.str();
 }
 
-void normalize(real & data){
-  if (data.empty()) return;
-  double s = 0.0;
-  for (size_t i = 0; i < data.size(); ++i) s += data[i];
-  if (s <= 0.0) return;
+/**
+ * @brief Normalize a vector of non-negative values.
+ *
+ * The elements are scaled so that their sum becomes one.
+ * If the vector is empty or its sum is not positive, no
+ * modification is performed.
+ *
+ * @param data Vector to normalize.
+ */
+void normalize(real& data) {
 
-  double inv_max = 1.0 / s;
+    if (data.empty())
+        return;
 
-  for (size_t i = 0; i < data.size(); ++i) data[i] *= inv_max;
+    double s = 0.0;
+
+    for (std::size_t i = 0; i < data.size(); ++i)
+        s += data[i];
+
+    if (s <= 0.0)
+        return;
+
+    double inv_max = 1.0 / s;
+
+    for (std::size_t i = 0; i < data.size(); ++i)
+        data[i] *= inv_max;
 }
 
-void stats( real & data, double & avg, double & std ){
-  size_t n = data.size();
-  double sum = 0.0;
-  for(double value : data){ sum += value; }
-  std::accumulate(data.begin(), data.end(), 0.0);
-  avg = sum / (double)n;
-  double squares_dif_sum = 0.0;
-  for (double value : data) {
-    double dif = value - avg;
-    squares_dif_sum += dif * dif;
-  }
+/**
+ * @brief Compute the mean and sample standard deviation.
+ *
+ * @param data Input data.
+ * @param avg Output mean.
+ * @param std Output sample standard deviation.
+ */
+void stats(
+    real& data,
+    double& avg,
+    double& std
+) {
 
-  double var = squares_dif_sum / (n - 1);
-  std = std::sqrt(var);
+    std::size_t n = data.size();
+
+    double sum = 0.0;
+
+    for (double value : data)
+        sum += value;
+
+    std::accumulate(data.begin(), data.end(), 0.0);
+
+    avg = sum / static_cast<double>(n);
+
+    double squares_dif_sum = 0.0;
+
+    for (double value : data) {
+
+        double dif = value - avg;
+
+        squares_dif_sum += dif * dif;
+    }
+
+    double var = squares_dif_sum / (n - 1);
+
+    std = std::sqrt(var);
 }
 
-class LinearScale{
-  public:
-    LinearScale(size_t _D, double _min, double _max): min(_D, _min), max(_D, _max), length(_D, _max){
+
+/**
+ * @brief Linear scaling between normalized and bounded spaces.
+ *
+ * LinearScale maps each dimension between a lower and upper
+ * bound and the normalized interval [0,1].
+ */
+class LinearScale {
+public:
+
+    /**
+     * @brief Construct a uniform scale for all dimensions.
+     *
+     * @param _D Number of dimensions.
+     * @param _min Lower bound for all dimensions.
+     * @param _max Upper bound for all dimensions.
+     */
+    LinearScale(
+        std::size_t _D,
+        double _min,
+        double _max
+    )
+        : min(_D, _min),
+          max(_D, _max),
+          length(_D, _max)
+    {
         init();
     }
 
-    LinearScale(size_t _D, real& _min, real& _max): min(_min), max(_max), length(_max){
-      init();
+    /**
+     * @brief Construct a dimension-wise scale.
+     *
+     * @param _D Lower bounds for each dimension.
+     * @param _max Upper bounds for each dimension.
+     */
+    LinearScale(
+        std::size_t _D,
+        real& _min,
+        real& _max
+    )
+        : min(_min),
+          max(_max),
+          length(_max)
+    {
+        init();
     }
 
-    void init(){ for(size_t i; i<min.size(); i++) length[i] -= min[i]; }
-
-    double from01(size_t index, double x){ return min[index] + x*length[index]; }
-
-    double to01(size_t index, double x){ return (x-min[index])/length[index]; }
-
-    size_t getD(){ return min.size(); }
-
-    double width(size_t index){ return length[index]; }
-    double low(size_t index){ return min[index]; }
-    double high(size_t index){ return max[index]; }
-
-    real get(){
-      size_t n = getD();
-      real x = RNG::real01(n);
-      for(size_t i=0; i<n; i++) x[i] = from01(i, x[i]);
-      return x;
+    /**
+     * @brief Initialize the width of each dimension.
+     *
+     * The width is computed as max - min.
+     */
+    void init() {
+        for (std::size_t i = 0; i < min.size(); i++)
+            length[i] -= min[i];
     }
 
-    std::vector<real> getPop(size_t N){
-      std::vector<real> P(N);
-      for(size_t i=0; i<N; i++) P[i] = get();
-      return P;
+    /**
+     * @brief Map a normalized value to the bounded domain.
+     *
+     * @param index Dimension index.
+     * @param x Value in [0,1].
+     * @return Value mapped to the corresponding bounded interval.
+     */
+    double from01(
+        std::size_t index,
+        double x
+    ) {
+        return min[index] + x * length[index];
     }
 
-  protected:
+    /**
+     * @brief Map a bounded value to the normalized domain.
+     *
+     * @param index Dimension index.
+     * @param x Value in the bounded domain.
+     * @return Corresponding normalized value.
+     */
+    double to01(
+        std::size_t index,
+        double x
+    ) {
+        return (x - min[index]) / length[index];
+    }
+
+    /**
+     * @brief Return the number of dimensions.
+     *
+     * @return Number of dimensions.
+     */
+    std::size_t getD() {
+        return min.size();
+    }
+
+    /**
+     * @brief Return the width of a dimension.
+     *
+     * @param index Dimension index.
+     * @return Dimension width.
+     */
+    double width(std::size_t index) {
+        return length[index];
+    }
+
+    /**
+     * @brief Return the lower bound of a dimension.
+     *
+     * @param index Dimension index.
+     * @return Lower bound.
+     */
+    double low(std::size_t index) {
+        return min[index];
+    }
+
+    /**
+     * @brief Return the upper bound of a dimension.
+     *
+     * @param index Dimension index.
+     * @return Upper bound.
+     */
+    double high(std::size_t index) {
+        return max[index];
+    }
+
+    /**
+     * @brief Generate a random point within the scaled domain.
+     *
+     * A point is first generated uniformly in [0,1)^D and
+     * then mapped independently to each dimension.
+     *
+     * @return Random point in the bounded domain.
+     */
+    real get() {
+
+        std::size_t n = getD();
+
+        real x = RNG::real01(n);
+
+        for (std::size_t i = 0; i < n; i++)
+            x[i] = from01(i, x[i]);
+
+        return x;
+    }
+
+    /**
+     * @brief Generate a random population within the scaled domain.
+     *
+     * @param N Population size.
+     * @return Random population.
+     */
+    std::vector<real> getPop(std::size_t N) {
+
+        std::vector<real> P(N);
+
+        for (std::size_t i = 0; i < N; i++)
+            P[i] = get();
+
+        return P;
+    }
+
+protected:
+
     real min;
     real max;
     real length;
 };
 
-//##################### REALVECTOR USING BINARY ENCODING #####################
+
+// ##################### REALVECTOR USING BINARY ENCODING #####################
+
+/**
+ * @brief Binary encoding of a real-valued vector.
+ *
+ * RealBE extends BinaryEncode32 by associating each encoded
+ * dimension with a LinearScale that maps between the normalized
+ * binary representation and the corresponding real-valued domain.
+ */
 class RealBE : public BinaryEncode32<real> {
-  public:
-    RealBE(LinearScale _scale) : BinaryEncode32<real>(), scale(_scale) {}
+public:
 
-    virtual void decodeuint(size_t index) override {
-      (*this->x)[index] = scale.from01(index, (double)(this->bits[index]) / (double)UINT32_MAX);
+    /**
+     * @brief Construct a real-valued binary encoder.
+     *
+     * @param _scale Linear scale defining the real-valued domain.
+     */
+    RealBE(LinearScale _scale)
+        : BinaryEncode32<real>(),
+          scale(_scale)
+    {}
+
+    /**
+     * @brief Decode one binary-encoded dimension.
+     *
+     * The 32-bit integer representation is mapped from
+     * [0,UINT32_MAX] to the corresponding real-valued interval.
+     *
+     * @param index Dimension to decode.
+     */
+    virtual void decodeuint(std::size_t index) override {
+
+        (*this->x)[index] =
+            scale.from01(
+                index,
+                static_cast<double>(this->bits[index]) /
+                static_cast<double>(UINT32_MAX)
+            );
     }
 
+    /**
+     * @brief Decode the complete real-valued vector.
+     */
     virtual void decode() override {
-      for(size_t i = 0; i < x->size(); i++) {
-        this->decodeuint(i);
-      }
+
+        for (std::size_t i = 0; i < x->size(); i++)
+            this->decodeuint(i);
     }
 
+    /**
+     * @brief Encode the complete real-valued vector.
+     *
+     * Each real-valued dimension is first normalized according
+     * to its LinearScale and then represented using a 32-bit
+     * unsigned integer.
+     */
     virtual void encode() override {
-      bits.resize(x->size());
-      for(size_t i = 0; i < x->size(); i++) {
-        // Multiplicamos por el máximo de 32 bits y casteamos a uint32_t
-        this->bits[i] = (uint32_t)(scale.to01(i, (*this->x)[i]) * (double)UINT32_MAX);
-      }
+
+        bits.resize(x->size());
+
+        for (std::size_t i = 0; i < x->size(); i++) {
+
+            // Multiplicamos por el máximo de 32 bits y casteamos a uint32_t
+            this->bits[i] =
+                (std::uint32_t)(
+                    scale.to01(
+                        i,
+                        (*this->x)[i]
+                    ) *
+                    static_cast<double>(UINT32_MAX)
+                );
+        }
     }
 
-  protected:
+protected:
+
     LinearScale scale;
 };
 
