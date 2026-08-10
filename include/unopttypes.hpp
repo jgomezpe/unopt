@@ -10,12 +10,10 @@
 #ifndef UNOPTTYPES_HPP
 #define UNOPTTYPES_HPP
 
-#include <cstdint>
 #include <cmath>
-#include <vector>
+#include <cstdint>
 #include <set>
-
-
+#include <vector>
 
 /// @brief Binary representation of a candidate solution.
 using binary = std::vector<uint8_t>;
